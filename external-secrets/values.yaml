@@ -1,0 +1,21 @@
+# External Secrets Operator — syncs AWS Secrets Manager (orator/dev/agents/*)
+# and the CNPG app credentials into agent namespaces as Kubernetes Secrets.
+# kubeadm has no IRSA: the AWS provider uses the node instance profile.
+# Webhook + cert controller are off to keep the packed workers light; the
+# controller still validates stores at reconcile time.
+installCRDs: true
+replicaCount: 1
+
+webhook:
+  create: false
+
+certController:
+  create: false
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 256Mi

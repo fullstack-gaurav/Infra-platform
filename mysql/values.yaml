@@ -1,0 +1,14 @@
+# MySQL is installed from manifests/ (official mysql:8.4), not Bitnami Helm.
+# Override passwords via scripts/install-platform.sh env vars / GitHub secrets.
+# Kept for documentation of sizing targets used by the Deployment.
+primary:
+  persistence:
+    size: 20Gi
+    storageClass: local-path
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi

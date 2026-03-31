@@ -1,0 +1,16 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: postgres-daily
+  namespace: postgres
+  labels:
+    app.kubernetes.io/part-of: platform
+    app.kubernetes.io/name: postgres
+spec:
+  schedule: "0 0 2 * * *"
+  backupOwnerReference: self
+  immediate: false
+  # Daily base backup. WAL is archived continuously to s3://orator-dev-cnpg-backups/.
+  # Schema ml / table ml_models is included automatically.
+  cluster:
+    name: postgres

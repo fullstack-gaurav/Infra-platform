@@ -1,0 +1,83 @@
+name: Deploy Platform
+
+# Installs MySQL, PostgreSQL (CloudNativePG), Prometheus, KServe, Airflow, MLflow, Feast, Kubeflow Pipelines, and Argo CD onto the
+# kubeadm workers provisioned by devops-infra (EC2 control-plane + platform worker + ML worker).
+
+on:
+  workflow_dispatch:
+    inputs:
+      aws_region:
+        description: AWS region of the kubeadm cluster
+        required: true
+        default: ap-south-1
+      control_plane_name_tag:
+        description: EC2 Name tag of the control-plane instance
+        required: true
+        default: orator-dev-k8s-control-plane
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    name: Install platform addons
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check PLATFORM_AWS_ROLE_ARN
+        env:
+          ROLE_ARN: ${{ secrets.PLATFORM_AWS_ROLE_ARN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${ROLE_ARN}" ]]; then
+            echo "::error::Add secret PLATFORM_AWS_ROLE_ARN (OIDC role that can EC2 Describe + SSM on the control-plane)."
+            exit 1
+          fi
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.PLATFORM_AWS_ROLE_ARN }}
+          aws-region: ${{ github.event.inputs.aws_region || 'ap-south-1' }}
+
+      - name: Install kubectl + helm
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://dl.k8s.io/release/v1.31.6/bin/linux/amd64/kubectl" -o /usr/local/bin/kubectl
+          chmod +x /usr/local/bin/kubectl
+          curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+          kubectl version --client
+          helm version
+
+      - name: Fetch kubeconfig via SSM
+        env:
+          AWS_REGION: ${{ github.event.inputs.aws_region || 'ap-south-1' }}
+          CONTROL_PLANE_NAME_TAG: ${{ github.event.inputs.control_plane_name_tag || 'orator-dev-k8s-control-plane' }}
+          KUBECONFIG_WAIT_SECONDS: "1800"
+          KUBECONFIG_POLL_SECONDS: "15"
+        run: |
+          set -euo pipefail
+          chmod +x scripts/fetch-kubeconfig-ssm.sh scripts/ensure-worker-joined.sh scripts/ensure-ml-worker.sh scripts/install-kubeflow.sh scripts/install-platform.sh scripts/publish-ingress-urls.sh scripts/configure-ecr-pull.sh
+          ./scripts/fetch-kubeconfig-ssm.sh "${GITHUB_WORKSPACE}/kubeconfig.yaml"
+          export KUBECONFIG="${GITHUB_WORKSPACE}/kubeconfig.yaml"
+          kubectl get nodes -o wide
+          EXPECTED_WORKER_COUNT=2 ./scripts/ensure-worker-joined.sh
+
+      - name: Install platform (MySQL, PostgreSQL, Prometheus, Airflow, KServe, MLflow, Feast, Kubeflow, Argo CD)
+        env:
+          KUBECONFIG: ${{ github.workspace }}/kubeconfig.yaml
+          MYSQL_ROOT_PASSWORD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
+          MYSQL_MLFLOW_PASSWORD: ${{ secrets.MYSQL_MLFLOW_PASSWORD }}
+          MYSQL_FEAST_PASSWORD: ${{ secrets.MYSQL_FEAST_PASSWORD }}
+          AIRFLOW_DAG_REPO_TOKEN: ${{ secrets.AIRFLOW_DAG_REPO_TOKEN }}
+          ARGOCD_GITHUB_TOKEN: ${{ secrets.ARGOCD_GITHUB_TOKEN }}
+          POSTGRES_BACKUP_BUCKET: orator-dev-cnpg-backups
+          LOKI_BUCKET: orator-dev-loki
+          AWS_REGION: ${{ github.event.inputs.aws_region || 'ap-south-1' }}
+          EXPECTED_WORKER_COUNT: "2"
+        run: ./scripts/install-platform.sh

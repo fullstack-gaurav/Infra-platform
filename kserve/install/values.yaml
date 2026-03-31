@@ -1,0 +1,14 @@
+kserve:
+  controller:
+    deploymentMode: RawDeployment
+    gateway:
+      disableIngressCreation: true
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+# InferenceService CRs belong in application GitOps, not this platform repo.

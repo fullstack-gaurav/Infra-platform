@@ -1,0 +1,214 @@
+# Apache Airflow platform values for the single-worker kubeadm cluster.
+# Airflow is the orchestration control plane; heavy ML/data compute runs elsewhere.
+executor: LocalExecutor
+
+airflowVersion: "3.3.2"
+defaultAirflowRepository: apache/airflow
+defaultAirflowTag: "3.3.2"
+
+# KubernetesPodOperator is used by centralized DAGs. Install the provider in all
+# Airflow components until the platform publishes a dedicated Airflow image.
+extraEnv: |
+  - name: _PIP_ADDITIONAL_REQUIREMENTS
+    value: "apache-airflow-providers-cncf-kubernetes"
+  # LocalExecutor serves task logs from the scheduler pod on :8793. Kubernetes
+  # DNS does not resolve raw pod names, so the API server must use the pod IP.
+  - name: AIRFLOW__CORE__HOSTNAME_CALLABLE
+    value: "airflow.utils.net.get_host_ip_address"
+
+rbac:
+  create: true
+
+serviceAccount:
+  create: true
+  name: airflow
+
+
+postgresql:
+  enabled: true
+  auth:
+    enablePostgresUser: true
+    postgresPassword: "airflow"
+    username: airflow
+    password: "airflow"
+    database: airflow
+  # Bitnami defaults to 250m CPU. On the single t3.large worker that packing
+  # leaves ~45m free, so api-server and scheduler stay Pending (Insufficient cpu).
+  primary:
+    resourcesPreset: "none"
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        cpu: 300m
+        memory: 256Mi
+
+data:
+  metadataConnection:
+    user: airflow
+    pass: airflow
+    protocol: postgresql
+    host: airflow-postgresql
+    port: 5432
+    db: airflow
+    sslmode: disable
+
+redis:
+  enabled: false
+
+dags:
+  persistence:
+    enabled: false
+  gitSync:
+    enabled: true
+    repo: https://github.com/Orate-AI/airflow-dag.git
+    branch: main
+    ref: main
+    rev: HEAD
+    depth: 1
+    subPath: dags
+    period: 30s
+    # git-sync v4 keys GITSYNC_USERNAME / GITSYNC_PASSWORD (see install-platform.sh).
+    credentialsSecret: airflow-dag-git-credentials
+
+config:
+  core:
+    load_examples: "False"
+    hostname_callable: airflow.utils.net.get_host_ip_address
+
+# GitHub Actions installs this chart. Airflow uses its chart-managed PostgreSQL
+# metadata DB so it is isolated from MLflow's MySQL schema and migrations.
+# Keep migration/user Jobs as normal Kubernetes resources so bootstrap can wait
+# on them explicitly and print diagnostics instead of blocking in Helm hooks.
+createUserJob:
+  enabled: true
+  useHelmHooks: false
+  applyCustomEnv: false
+  defaultUser:
+    role: Admin
+    username: admin
+    email: admin@example.com
+    firstName: Airflow
+    lastName: Admin
+    password: admin
+
+migrateDatabaseJob:
+  useHelmHooks: false
+  applyCustomEnv: false
+
+images:
+  migrationsWaitTimeout: 300
+
+# LocalExecutor has no Celery workers. The chart still defaults worker PVCs on,
+# which turns the scheduler into a StatefulSet with a 100Gi logs volume.
+workers:
+  persistence:
+    enabled: false
+
+apiServer:
+  replicas: 1
+  # RollingUpdate maxSurge=1 ran two API servers on the single t3.large worker.
+  # The new pod never passed startup (connection refused on :8080) so the old
+  # replica stayed around and kubectl rollout status timed out.
+  strategy:
+    type: Recreate
+  startupProbe:
+    initialDelaySeconds: 0
+    timeoutSeconds: 60
+    failureThreshold: 30
+    periodSeconds: 10
+    scheme: HTTP
+  livenessProbe:
+    initialDelaySeconds: 15
+    timeoutSeconds: 30
+    failureThreshold: 5
+    periodSeconds: 30
+    scheme: HTTP
+  readinessProbe:
+    initialDelaySeconds: 15
+    timeoutSeconds: 30
+    failureThreshold: 5
+    periodSeconds: 15
+    scheme: HTTP
+  resources:
+    requests:
+      cpu: 50m
+      memory: 384Mi
+    limits:
+      cpu: 500m
+      memory: 768Mi
+
+scheduler:
+  replicas: 1
+  strategy:
+    type: Recreate
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+  # airflow jobs check --job-type SchedulerJob often exceeds the chart's 20s
+  # timeout on a packed single-worker node.
+  startupProbe:
+    initialDelaySeconds: 0
+    timeoutSeconds: 60
+    failureThreshold: 30
+    periodSeconds: 10
+  livenessProbe:
+    initialDelaySeconds: 10
+    timeoutSeconds: 60
+    failureThreshold: 5
+    periodSeconds: 60
+  logGroomerSidecar:
+    enabled: false
+  resources:
+    requests:
+      cpu: 50m
+      memory: 384Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+dagProcessor:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  livenessProbe:
+    initialDelaySeconds: 10
+    timeoutSeconds: 60
+    failureThreshold: 5
+    periodSeconds: 60
+  logGroomerSidecar:
+    enabled: false
+  resources:
+    requests:
+      cpu: 25m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+# Not needed for the current weekly batch training use case. Disabling it also
+# avoids the chart's default triggerer PVC on the single-worker lab cluster.
+triggerer:
+  enabled: false
+
+statsd:
+  enabled: false
+
+# LocalExecutor serves logs from the scheduler on :8793. Use hostname_callable
+# (pod IP) plus a Service alias in install-platform.sh. Do not enable a logs PVC:
+# the chart hardcodes ReadWriteMany, and local-path only provisions ReadWriteOnce.
+logs:
+  persistence:
+    enabled: false
+
+databaseCleanup:
+  enabled: false
+
+ingress:
+  apiServer:
+    enabled: false

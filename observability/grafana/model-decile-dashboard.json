@@ -1,0 +1,20 @@
+{
+  "annotations": {"list": []},
+  "editable": true,
+  "graphTooltip": 0,
+  "links": [],
+  "panels": [{
+    "datasource": {"type": "prometheus", "uid": "prometheus"},
+    "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100}, "overrides": []},
+    "gridPos": {"h": 12, "w": 24, "x": 0, "y": 0},
+    "id": 1,
+    "options": {"legend": {"calcs": [], "displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi", "sort": "desc"}},
+    "targets": [{"expr": "100 * sum by (le) (increase(model_decile_bucket{model=\"$model\"}[1m])) / clamp_min(sum(increase(model_decile_bucket{model=\"$model\"}[1m])), 1)", "legendFormat": "Decile {{le}}", "refId": "A"}],
+    "title": "Prediction Decile Distribution - 1m", "type": "timeseries"
+  }],
+  "refresh": "30s", "schemaVersion": 39,
+  "tags": ["ml", "model", "decile", "observability"],
+  "templating": {"list": [{"current": {}, "datasource": {"type": "prometheus", "uid": "prometheus"}, "definition": "label_values(model_decile_count, model)", "includeAll": false, "label": "Model", "name": "model", "options": [], "query": "label_values(model_decile_count, model)", "refresh": 2, "sort": 1, "type": "query"}]},
+  "time": {"from": "now-1h", "to": "now"}, "timezone": "browser",
+  "title": "Model - Prediction Decile Distribution", "uid": "model-decile-distribution", "version": 1
+}

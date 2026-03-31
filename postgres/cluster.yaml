@@ -1,0 +1,35 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: postgres
+  namespace: postgres
+  labels:
+    app.kubernetes.io/part-of: platform
+    app.kubernetes.io/name: postgres
+spec:
+  # Single instance: this kubeadm lab has one worker. Scale to 3 only after
+  # devops-infra adds workers + EBS CSI (local-path cannot fail over).
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:16.6
+  enableSuperuserAccess: true
+  primaryUpdateStrategy: unsupervised
+  storage:
+    size: 10Gi
+    storageClass: local-path
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  postgresql:
+    parameters:
+      max_connections: "50"
+      shared_buffers: "128MB"
+  bootstrap:
+    initdb:
+      database: app
+      owner: app
+  monitoring:
+    enablePodMonitor: true

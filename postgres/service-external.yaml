@@ -1,0 +1,24 @@
+# Dev-only external access to the CNPG primary for DB clients (Postico/DBeaver).
+# NodePort 30432 on every node. Reachability is controlled by the security group in
+# devops-infra (postgres_allowed_cidrs), NOT here. Do not widen that to 0.0.0.0/0.
+# Auth is the `postgres-app` secret (user `app`); CNPG serves TLS by default, so use
+# sslmode=require in the client. Replace with a VPN/bastion/SSM tunnel before prod.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-external
+  namespace: postgres
+  labels:
+    app.kubernetes.io/part-of: platform
+    app.kubernetes.io/name: postgres
+spec:
+  type: NodePort
+  selector:
+    cnpg.io/cluster: postgres
+    cnpg.io/instanceRole: primary
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+      nodePort: 30432
+      protocol: TCP

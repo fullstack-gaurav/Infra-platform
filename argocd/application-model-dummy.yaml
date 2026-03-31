@@ -1,0 +1,3 @@
+# model-dummy is managed by the deployment-service ApplicationSet.
+# This file is intentionally retained as documentation so the platform installer
+# no longer creates a second Application with the same name.

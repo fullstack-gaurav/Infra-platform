@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: prediction-logger
+resources:
+  - namespace.yaml
+  - deployment.yaml
+configMapGenerator:
+  - name: prediction-logger-app
+    files:
+      - app.py
+      - parse.py
+generatorOptions:
+  disableNameSuffixHash: true

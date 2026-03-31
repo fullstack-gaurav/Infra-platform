@@ -1,0 +1,11 @@
+.DS_Store
+*.pem
+kubeconfig.yaml
+kubeconfig
+.secrets/
+*.tfstate*
+.terraform/
+.env
+*.log
+__pycache__/
+*.pyc

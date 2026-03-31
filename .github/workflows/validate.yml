@@ -1,0 +1,77 @@
+name: Validate
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+  # push:
+  #   branches: [main]
+
+jobs:
+  validate:
+    name: YAML + dashboard + script syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y yamllint shellcheck
+          curl -fsSL "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.6.0/kustomize_v5.6.0_linux_amd64.tar.gz" \
+            | sudo tar -xz -C /usr/local/bin kustomize
+          curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+
+      - name: Shellcheck
+        run: shellcheck scripts/*.sh
+
+      - name: Validate Grafana dashboard JSON
+        run: python -m json.tool observability/grafana/model-service-dashboard.json >/dev/null
+
+      - name: Yamllint (relaxed)
+        run: |
+          yamllint -d "{extends: relaxed, rules: {line-length: disable}}" \
+            mysql postgres observability kserve mlflow feast airflow ingress storage cert-manager argocd environments kong istio prediction-logger \
+            external-secrets redis gpu \
+            || true
+
+      - name: Kustomize build
+        run: |
+          kustomize build observability >/dev/null
+          kustomize build mlflow >/dev/null
+          kustomize build feast >/dev/null
+          kustomize build kserve/config >/dev/null
+          kustomize build mysql/manifests >/dev/null
+          kustomize build postgres >/dev/null
+          kustomize build prediction-logger >/dev/null
+          kustomize build external-secrets >/dev/null
+          kustomize build redis >/dev/null
+          kustomize build gpu >/dev/null
+
+      - name: Python inject script
+        run: python3 -m py_compile scripts/inject-ml-node-scheduling.py
+
+      - name: Prediction logger unit tests
+        run: python3 -m unittest discover -s prediction-logger -p 'test_*.py'
+
+      - name: Render agent platform Helm charts
+        run: |
+          helm repo add grafana https://grafana.github.io/helm-charts
+          helm repo add open-telemetry https://open-telemetry.github.io/opentelemetry-helm-charts
+          helm repo add external-secrets https://charts.external-secrets.io
+          helm repo update grafana open-telemetry external-secrets
+          helm template loki grafana/loki --namespace observability --version 7.3.0 \
+            -f observability/loki-values.yaml >/dev/null
+          helm template otel-collector open-telemetry/opentelemetry-collector --namespace observability \
+            --version 0.175.0 -f observability/otel-collector-values.yaml >/dev/null
+          helm template external-secrets external-secrets/external-secrets --namespace external-secrets \
+            --version 2.11.0 -f external-secrets/values.yaml --set installCRDs=false >/dev/null
+
+      - name: Render Airflow Helm chart
+        run: |
+          helm repo add apache-airflow https://airflow.apache.org
+          helm repo update apache-airflow
+          helm template airflow apache-airflow/airflow \
+            --namespace airflow \
+            --version 1.21.0 \
+            -f airflow/values.yaml >/dev/null

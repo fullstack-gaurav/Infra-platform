@@ -1,0 +1,13 @@
+# Target cluster from devops-infra (EC2 + kubeadm)
+environment: dev
+aws_region: ap-south-1
+project_name: orator
+
+# EC2 discovery (tags set by devops-infra modules/k8s-cluster)
+control_plane_name_tag: orator-dev-k8s-control-plane
+control_plane_role_tag: control-plane
+worker_role_tag: worker
+
+# Install root used by scripts
+install_timeout_seconds: 900
+kubernetes_context: ""

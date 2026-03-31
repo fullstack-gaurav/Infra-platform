@@ -1,0 +1,26 @@
+# Istio ingress gateway — ClusterIP only.
+# Kong (NodePort 30081) is the public API; Istio splits canary/stable behind it.
+labels:
+  istio: ingressgateway
+service:
+  type: ClusterIP
+  ports:
+    - name: status-port
+      port: 15021
+      protocol: TCP
+      targetPort: 15021
+    - name: http2
+      port: 80
+      protocol: TCP
+      targetPort: 80
+    - name: https
+      port: 443
+      protocol: TCP
+      targetPort: 443
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi

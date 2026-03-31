@@ -1,0 +1,24 @@
+# ingress-nginx — NodePort (infra SG already opens 80/443 and 30000-32767)
+controller:
+  replicaCount: 1
+  service:
+    type: NodePort
+    nodePorts:
+      http: 30080
+      https: 30443
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+  metrics:
+    enabled: false
+  admissionWebhooks:
+    enabled: true
+    patch:
+      enabled: true
+
+defaultBackend:
+  enabled: false

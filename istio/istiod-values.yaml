@@ -1,0 +1,13 @@
+# istiod defaults to 500m/2Gi. That single pod fills the t3.large worker and
+# leaves no room for Kong (or a canary model replica).
+autoscaleEnabled: false
+replicaCount: 1
+rollingMaxSurge: 0%
+rollingMaxUnavailable: 1
+resources:
+  requests:
+    cpu: 50m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 1Gi

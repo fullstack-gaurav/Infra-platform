@@ -1,0 +1,22 @@
+# Example only — install-platform.sh creates the live ConfigMap with real passwords.
+# Kept for documentation / local dry-runs.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: feast-feature-store
+  namespace: feast
+data:
+  feature_store.yaml: |
+    project: orator_platform
+    registry: data/registry.db
+    provider: local
+    online_store:
+      type: mysql
+      host: mysql.mysql.svc.cluster.local
+      port: 3306
+      database: feast
+      user: feast
+      password: CHANGE_ME
+    offline_store:
+      type: file
+    entity_key_serialization_version: 2

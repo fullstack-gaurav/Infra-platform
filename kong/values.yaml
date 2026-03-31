@@ -1,0 +1,80 @@
+# Kong OSS + Ingress Controller (DB-less).
+# Public model API: NodePort 30081. Istio stays ClusterIP for canary splitting.
+# Keep this slim: the t3.small API server stalls on large CRDs/webhooks, and
+# helm --wait will time out if the admission webhook or wait-for-DB init hangs.
+fullnameOverride: kong
+
+env:
+  database: "off"
+  nginx_worker_processes: "1"
+
+replicaCount: 1
+
+# The worker is already packed (Prometheus, Istio, Argo, MySQL, models).
+# Keep requests tiny so Kong can schedule; limits still cap burst.
+resources:
+  requests:
+    cpu: 25m
+    memory: 64Mi
+  limits:
+    cpu: 400m
+    memory: 384Mi
+
+updateStrategy:
+  type: Recreate
+
+proxy:
+  enabled: true
+  type: NodePort
+  http:
+    enabled: true
+    containerPort: 8000
+    servicePort: 80
+    nodePort: 30081
+  tls:
+    enabled: false
+
+admin:
+  enabled: true
+  type: ClusterIP
+  http:
+    enabled: true
+
+manager:
+  enabled: false
+
+portal:
+  enabled: false
+
+cluster:
+  enabled: false
+
+postgresql:
+  enabled: false
+
+waitImage:
+  enabled: false
+
+migrations:
+  preUpgrade: false
+  postUpgrade: false
+
+podAnnotations:
+  sidecar.istio.io/inject: "false"
+
+ingressController:
+  enabled: true
+  ingressClass: kong
+  admissionWebhook:
+    enabled: false
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+
+deployment:
+  test:
+    enabled: false

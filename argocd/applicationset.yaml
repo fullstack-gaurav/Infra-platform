@@ -1,0 +1,42 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: production-applications
+  namespace: argocd
+spec:
+  generators:
+    - git:
+        repoURL: https://github.com/Orate-AI/deployment-service.git
+        revision: main
+        directories:
+          - path: applications/*
+  template:
+    metadata:
+      name: '{{path.basename}}'
+      labels:
+        app.kubernetes.io/part-of: orate
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/Orate-AI/deployment-service.git
+        targetRevision: main
+        path: .
+        helm:
+          valueFiles:
+            - 'applications/{{path.basename}}/values.yaml'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: '{{path.basename}}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - RespectIgnoreDifferences=true
+      ignoreDifferences:
+        - group: networking.k8s.io
+          kind: Ingress
+          jsonPointers:
+            - /spec/rules
+

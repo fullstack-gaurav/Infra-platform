@@ -1,0 +1,75 @@
+# Argo CD — GitOps onto the kubeadm cluster from devops-infra.
+# Chart: https://github.com/argoproj/argo-helm (argo-cd)
+# Destination is in-cluster (https://kubernetes.default.svc).
+
+crds:
+  install: true
+
+dex:
+  enabled: false
+
+notifications:
+  enabled: false
+
+applicationSet:
+  enabled: true
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+redis-ha:
+  enabled: false
+
+global:
+  domain: argocd.local
+
+configs:
+  params:
+    server.insecure: true
+
+controller:
+  replicas: 1
+  # 512Mi OOMKilled the controller (crash loop) once KServe/ExternalSecrets CRDs and
+  # ~10 apps were in the cluster, which stalled every sync.
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 1536Mi
+
+server:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+  ingress:
+    enabled: false
+
+repoServer:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+redis:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
